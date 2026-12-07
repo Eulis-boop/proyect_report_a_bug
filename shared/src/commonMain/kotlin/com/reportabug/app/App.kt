@@ -1,47 +1,89 @@
+
 package com.reportabug.app
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import org.jetbrains.compose.resources.painterResource
+import com.reportabug.app.model.BugReport
+import com.reportabug.app.domain.ReportGenerator
+import com.reportabug.app.ui.screens.*
+import com.reportabug.app.ui.theme.RealityTheme
 
-import reportabug.shared.generated.resources.Res
-import reportabug.shared.generated.resources.compose_multiplatform
+private enum class Screen {
+    WELCOME,
+    DASHBOARD,
+    NEW_REPORT,
+    DETAILS,
+    ARCHIVE
+}
 
 @Composable
 @Preview
 fun App() {
-    MaterialTheme {
-        var showContent by remember { mutableStateOf(false) }
-        Column(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .safeContentPadding()
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Button(onClick = { showContent = !showContent }) {
-                Text("Click me!")
-            }
-            AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(painterResource(Res.drawable.compose_multiplatform), null)
-                    Text("Compose: $greeting")
+    var currentScreen by remember { mutableStateOf(Screen.WELCOME) }
+    var selectedReport by remember { mutableStateOf<BugReport?>(null) }
+    val reports = remember { mutableStateListOf<BugReport>() }
+
+    RealityTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeContentPadding()
+            ) {
+                when (currentScreen) {
+                    Screen.WELCOME -> {
+                        WelcomeScreen(onStart = { currentScreen = Screen.DASHBOARD })
+                    }
+                    Screen.DASHBOARD -> {
+                        DashboardScreen(reports = reports,
+                            onNewReport = { currentScreen = Screen.NEW_REPORT },
+                            onArchive = { currentScreen = Screen.ARCHIVE }
+                        )
+                    }
+
+                    Screen.NEW_REPORT -> {
+                        NewReportScreen(
+                            onBack = { currentScreen = Screen.DASHBOARD },
+                            onSubmit = { category, description, severity ->
+                                val report = ReportGenerator.generate(
+                                    reportNumber = reports.size + 1,
+                                    category = category,
+                                    description = description,
+                                    severity = severity
+                                )
+
+                                reports.add(report)
+                                selectedReport = report
+
+                                currentScreen = Screen.DETAILS
+                            }
+                        )
+                    }
+
+                    Screen.DETAILS -> {
+                        selectedReport?.let { report ->
+                            ReportDetailsScreen(
+                                report = report,
+                                onArchive = { currentScreen = Screen.ARCHIVE },
+                                onBack = { currentScreen = Screen.DASHBOARD }
+                            )
+                        }
+                    }
+
+                    Screen.ARCHIVE -> {
+                        ArchiveScreen(
+                            reports = reports,
+                            onSelect = { report ->
+                                selectedReport = report
+                                currentScreen = Screen.DETAILS
+                            },
+                            onNewReport = { currentScreen = Screen.NEW_REPORT },
+                            onBack = { currentScreen = Screen.DASHBOARD }
+                        )
+                    }
                 }
             }
         }
